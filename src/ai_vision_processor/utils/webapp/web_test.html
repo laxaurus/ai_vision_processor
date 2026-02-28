@@ -1,0 +1,805 @@
+<!-- File: /mnt/kimi/output/ai_vision_processor/web_test.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Vision Document Processor - Test Client</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        
+        .config-section {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .config-row {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        .config-group {
+            flex: 1;
+            min-width: 200px;
+        }
+        
+        .config-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .config-group input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+        
+        .config-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .main-content {
+            padding: 30px;
+        }
+        
+        .upload-area {
+            border: 3px dashed #dee2e6;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s;
+            cursor: pointer;
+            background: #f8f9fa;
+        }
+        
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #667eea;
+            background: #e7e9ff;
+        }
+        
+        .upload-area i {
+            font-size: 48px;
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+        
+        .upload-text {
+            font-size: 18px;
+            color: #495057;
+            margin-bottom: 10px;
+        }
+        
+        .upload-hint {
+            font-size: 13px;
+            color: #6c757d;
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        .file-preview {
+            display: none;
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            border: 2px solid #e9ecef;
+        }
+        
+        .file-preview.active {
+            display: block;
+        }
+        
+        .preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .file-icon {
+            width: 50px;
+            height: 50px;
+            background: #667eea;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+        }
+        
+        .file-details h4 {
+            color: #212529;
+            margin-bottom: 3px;
+        }
+        
+        .file-details p {
+            color: #6c757d;
+            font-size: 13px;
+        }
+        
+        .remove-file {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background 0.2s;
+        }
+        
+        .remove-file:hover {
+            background: #c82333;
+        }
+        
+        .preview-image {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        .options-section {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+        }
+        
+        .options-section h3 {
+            font-size: 14px;
+            color: #495057;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .option-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .option-group {
+            flex: 1;
+            min-width: 250px;
+        }
+        
+        .option-group label {
+            display: block;
+            font-size: 13px;
+            color: #495057;
+            margin-bottom: 5px;
+        }
+        
+        .option-group input, .option-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+        
+        .option-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+        
+        .process-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 20px;
+        }
+        
+        .process-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+        
+        .process-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .results-section {
+            display: none;
+            margin-top: 30px;
+            animation: fadeIn 0.5s;
+        }
+        
+        .results-section.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .result-card {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .result-card.success {
+            border-left-color: #28a745;
+        }
+        
+        .result-card.error {
+            border-left-color: #dc3545;
+        }
+        
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .result-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #212529;
+        }
+        
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .status-badge.completed {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-badge.failed {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .metadata-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        
+        .metadata-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        
+        .metadata-label {
+            font-size: 11px;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 5px;
+        }
+        
+        .metadata-value {
+            font-size: 15px;
+            color: #212529;
+            font-weight: 500;
+        }
+        
+        .metadata-value.amount {
+            color: #28a745;
+            font-weight: 600;
+        }
+        
+        .tags-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 5px;
+        }
+        
+        .tag {
+            background: #e7e9ff;
+            color: #667eea;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+        
+        .raw-output {
+            margin-top: 20px;
+            background: #212529;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+        }
+        
+        .raw-output pre {
+            margin: 0;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        
+        .error-message {
+            color: #dc3545;
+            background: #f8d7da;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+        
+        .health-check {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: #e9ecef;
+            border-radius: 20px;
+            font-size: 13px;
+            color: #495057;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .health-check:hover {
+            background: #dee2e6;
+        }
+        
+        .health-check.online {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .health-check.offline {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📄 AI Vision Document Processor</h1>
+            <p>Test your local API server with image/PDF uploads</p>
+        </div>
+        
+        <div class="config-section">
+            <div class="config-row">
+                <div class="config-group">
+                    <label>API Server URL</label>
+                    <input type="text" id="apiUrl" value="http://localhost:8000" placeholder="http://localhost:8000">
+                </div>
+                <div class="config-group" style="flex: 0 0 auto;">
+                    <label>Status</label>
+                    <span class="health-check" id="healthCheck" onclick="checkHealth()">
+                        <span class="dot"></span>
+                        <span id="healthText">Check Health</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                <div style="font-size: 48px; margin-bottom: 15px;">📁</div>
+                <div class="upload-text">Drop your file here or click to browse</div>
+                <div class="upload-hint">Supports: PDF, JPG, PNG, GIF, TIFF, WebP (Max 100MB)</div>
+            </div>
+            
+            <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.gif,.tiff,.webp" onchange="handleFileSelect(event)">
+            
+            <div class="file-preview" id="filePreview">
+                <div class="preview-header">
+                    <div class="file-info">
+                        <div class="file-icon" id="fileIcon">📄</div>
+                        <div class="file-details">
+                            <h4 id="fileName">filename.pdf</h4>
+                            <p id="fileSize">2.5 MB</p>
+                        </div>
+                    </div>
+                    <button class="remove-file" onclick="removeFile()">Remove</button>
+                </div>
+                <img id="previewImage" class="preview-image" style="display: none;">
+            </div>
+            
+            <div class="options-section">
+                <h3>Processing Options</h3>
+                <div class="option-row">
+                    <div class="option-group">
+                        <label>Custom Prompt (optional)</label>
+                        <textarea id="customPrompt" placeholder="Leave empty for default document analysis, or enter custom instructions like: 'Focus on payment terms and tax details'"></textarea>
+                    </div>
+                </div>
+                <div class="option-row">
+                    <div class="option-group">
+                        <label>Tags (optional, comma-separated)</label>
+                        <input type="text" id="tags" placeholder="urgent, invoice, 2024">
+                    </div>
+                </div>
+            </div>
+            
+            <button class="process-btn" id="processBtn" onclick="processDocument()" disabled>
+                <span class="spinner" id="spinner"></span>
+                <span id="btnText">Process Document</span>
+            </button>
+            
+            <div class="results-section" id="resultsSection">
+                <!-- Results will be inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        
+        // Drag and drop handling
+        const uploadArea = document.getElementById('uploadArea');
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+        
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) handleFile(file);
+        }
+        
+        function handleFile(file) {
+            selectedFile = file;
+            
+            // Update preview
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+            
+            // Show image preview if it's an image
+            const previewImage = document.getElementById('previewImage');
+            if (file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    previewImage.src = e.target.result;
+                    previewImage.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            } else {
+                previewImage.style.display = 'none';
+            }
+            
+            // Update icon based on type
+            const icon = document.getElementById('fileIcon');
+            if (file.type === 'application/pdf') {
+                icon.textContent = '📄';
+            } else if (file.type.startsWith('image/')) {
+                icon.textContent = '🖼️';
+            } else {
+                icon.textContent = '📎';
+            }
+            
+            document.getElementById('filePreview').classList.add('active');
+            document.getElementById('uploadArea').style.display = 'none';
+            document.getElementById('processBtn').disabled = false;
+        }
+        
+        function removeFile() {
+            selectedFile = null;
+            document.getElementById('fileInput').value = '';
+            document.getElementById('filePreview').classList.remove('active');
+            document.getElementById('uploadArea').style.display = 'block';
+            document.getElementById('processBtn').disabled = true;
+            document.getElementById('resultsSection').classList.remove('active');
+        }
+        
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        
+        async function checkHealth() {
+            const apiUrl = document.getElementById('apiUrl').value;
+            const healthCheck = document.getElementById('healthCheck');
+            const healthText = document.getElementById('healthText');
+            
+            healthText.textContent = 'Checking...';
+            healthCheck.classList.remove('online', 'offline');
+            
+            try {
+                const response = await fetch(`${apiUrl}/health`, {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    healthCheck.classList.add('online');
+                    healthText.textContent = `Online (${data.provider?.name || 'unknown'})`;
+                } else {
+                    throw new Error('Health check failed');
+                }
+            } catch (error) {
+                healthCheck.classList.add('offline');
+                healthText.textContent = 'Offline';
+            }
+        }
+        
+        async function processDocument() {
+            if (!selectedFile) return;
+            
+            const apiUrl = document.getElementById('apiUrl').value;
+            const btn = document.getElementById('processBtn');
+            const spinner = document.getElementById('spinner');
+            const btnText = document.getElementById('btnText');
+            const resultsSection = document.getElementById('resultsSection');
+            
+            // Show loading state
+            btn.disabled = true;
+            spinner.style.display = 'inline-block';
+            btnText.textContent = 'Processing...';
+            resultsSection.classList.remove('active');
+            
+            // Prepare form data
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            
+            const requestOptions = {};
+            const customPrompt = document.getElementById('customPrompt').value.trim();
+            const tags = document.getElementById('tags').value.trim();
+            
+            if (customPrompt || tags) {
+                const requestObj = {};
+                if (customPrompt) requestObj.custom_prompt = customPrompt;
+                if (tags) requestObj.tags = tags.split(',').map(t => t.trim()).filter(t => t);
+                formData.append('request', JSON.stringify(requestObj));
+            }
+            
+            try {
+                const response = await fetch(`${apiUrl}/process`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    displayResults(data);
+                } else {
+                    displayError(data.error || 'Processing failed');
+                }
+            } catch (error) {
+                displayError(`Connection failed: ${error.message}`);
+            } finally {
+                btn.disabled = false;
+                spinner.style.display = 'none';
+                btnText.textContent = 'Process Document';
+            }
+        }
+        
+        function displayResults(data) {
+            const resultsSection = document.getElementById('resultsSection');
+            
+            const entities = data.entities || {};
+            const amounts = entities.amounts || [];
+            const dates = entities.dates || [];
+            
+            let amountsHtml = amounts.length > 0 
+                ? amounts.map(a => `<span class="metadata-value amount">$${a.toFixed(2)}</span>`).join(', ')
+                : '<span style="color: #6c757d;">None detected</span>';
+            
+            let datesHtml = dates.length > 0
+                ? dates.join(', ')
+                : '<span style="color: #6c757d;">None detected</span>';
+            
+            let tagsHtml = '';
+            if (data.entities && data.entities.tags && data.entities.tags.length > 0) {
+                tagsHtml = `<div class="tags-list">${data.entities.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>`;
+            }
+            
+            resultsSection.innerHTML = `
+                <div class="result-card success">
+                    <div class="result-header">
+                        <div class="result-title">✅ Processing Complete</div>
+                        <span class="status-badge completed">${data.status}</span>
+                    </div>
+                    
+                    <div class="metadata-grid">
+                        <div class="metadata-item">
+                            <div class="metadata-label">Document Type</div>
+                            <div class="metadata-value" style="text-transform: capitalize;">${data.document_type || 'Unknown'}</div>
+                        </div>
+                        
+                        <div class="metadata-item">
+                            <div class="metadata-label">Vendor</div>
+                            <div class="metadata-value">${entities.vendor || 'Not detected'}</div>
+                        </div>
+                        
+                        <div class="metadata-item">
+                            <div class="metadata-label">Invoice Number</div>
+                            <div class="metadata-value">${entities.invoice_number || 'Not detected'}</div>
+                        </div>
+                        
+                        <div class="metadata-item">
+                            <div class="metadata-label">Payment Status</div>
+                            <div class="metadata-value">${entities.payment_status || 'Unknown'}</div>
+                        </div>
+                        
+                        <div class="metadata-item">
+                            <div class="metadata-label">Amounts Detected</div>
+                            <div>${amountsHtml}</div>
+                        </div>
+                        
+                        <div class="metadata-item">
+                            <div class="metadata-label">Dates Detected</div>
+                            <div class="metadata-value">${datesHtml}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="metadata-item" style="margin-top: 15px;">
+                        <div class="metadata-label">Summary</div>
+                        <div class="metadata-value" style="line-height: 1.6;">${data.summary || 'No summary available'}</div>
+                    </div>
+                    
+                    ${tagsHtml ? `<div style="margin-top: 15px;"><div class="metadata-label">Tags</div>${tagsHtml}</div>` : ''}
+                    
+                    <div style="margin-top: 15px;">
+                        <div class="metadata-label">Processing Details</div>
+                        <div style="font-size: 13px; color: #6c757d;">
+                            File ID: ${data.file_id} | 
+                            Pages: ${data.page_count} | 
+                            Time: ${data.processing_time_ms.toFixed(0)}ms
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="raw-output">
+                    <div style="color: #888; margin-bottom: 10px; font-size: 12px;">// Full API Response</div>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                </div>
+            `;
+            
+            resultsSection.classList.add('active');
+        }
+        
+        function displayError(message) {
+            const resultsSection = document.getElementById('resultsSection');
+            
+            resultsSection.innerHTML = `
+                <div class="result-card error">
+                    <div class="result-header">
+                        <div class="result-title">❌ Processing Failed</div>
+                        <span class="status-badge failed">Error</span>
+                    </div>
+                    <div class="error-message">${message}</div>
+                    <p style="margin-top: 15px; color: #6c757d; font-size: 13px;">
+                        Make sure your API server is running and the URL is correct.<br>
+                        Try clicking "Check Health" to verify connectivity.
+                    </p>
+                </div>
+            `;
+            
+            resultsSection.classList.add('active');
+        }
+        
+        // Auto-check health on load
+        window.addEventListener('load', () => {
+            checkHealth();
+        });
+    </script>
+</body>
+</html>
