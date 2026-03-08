@@ -1,7 +1,7 @@
 """
 FastAPI Server
 ==============
-REST API for document processing with automatic documentation.
+REST API for document processing with discovery mode support.
 """
 
 import os
@@ -31,7 +31,8 @@ from ai_vision_processor.core.providers import (
     OpenAIGPT4VProvider,
     OllamaProvider,
     MockVisionProvider,
-    create_provider
+    create_provider,
+    ExtractionMode
 )
 from ai_vision_processor.core.models import (
     ProcessingRequest, 
@@ -47,7 +48,7 @@ logger = logging.getLogger(__name__)
 
 
 class APIServer:
-    """FastAPI application factory and manager"""
+    """FastAPI application factory and manager with discovery mode support"""
     
     def __init__(
         self,
@@ -95,6 +96,16 @@ class APIServer:
             description="""
             Process images and PDFs with AI-powered content recognition.
             
+            ## NEW: Discovery Mode
+            The API now supports three extraction modes:
+            
+            * **structured** - Traditional field-based extraction
+            * **generic** - Open-ended description without field constraints
+            * **discovery** - Two-stage extraction: generic analysis → structured extraction
+            
+            Discovery mode provides the best of both approaches by first analyzing the document
+            to identify its type, then extracting relevant fields based on the detected type.
+            
             ## Supported AI Providers
             * **Ollama** (Local): llava, bakllava, moondream - https://ollama.ai
             * **Qwen-VL** (Cloud): Alibaba Cloud DashScope
@@ -102,16 +113,18 @@ class APIServer:
             * **Mock** (Testing): No API costs, simulated responses
             
             ## Features
-            * **Document Classification**: Automatically categorize invoices, receipts, statements, etc.
+            * **Document Classification**: Automatic categorization with confidence scores
+            * **Discovery Extraction**: Two-stage analysis for better accuracy
             * **Data Extraction**: Extract dates, amounts, vendor names, invoice numbers
             * **Smart Filing**: Automatic organization by document type and date
-            * **Search**: Full-text search across all processed documents
+            * **Full-Text Search**: SQLite with FTS5 for fast content search
+            * **Batch Processing**: Handle multiple files with concurrent processing
             
             ## Supported Formats
             * Images: JPG, PNG, GIF, TIFF, WebP
             * Documents: PDF (multi-page support)
             """,
-            version="1.0.0",
+            version="2.0.0",
             lifespan=lifespan
         )
         
@@ -140,7 +153,14 @@ class APIServer:
             "/process",
             response_model=ProcessingResponse,
             summary="Process a single document",
-            description="Upload an image or PDF for AI analysis and metadata extraction"
+            description="""
+            Upload an image or PDF for AI analysis and metadata extraction.
+            
+            Use the **mode** parameter to control extraction strategy:
+            - `discovery` (default): Two-stage extraction for best accuracy
+            - `structured`: Traditional field-based extraction
+            - `generic`: Open-ended description
+            """
         )
         async def process_document(
             background_tasks: BackgroundTasks,
@@ -148,6 +168,11 @@ class APIServer:
             request: Optional[str] = Form(
                 None, 
                 description="JSON string of ProcessingRequest options"
+            ),
+            mode: str = Query(
+                "discovery",
+                description="Extraction mode: discovery, structured, or generic",
+                enum=["discovery", "structured", "generic"]
             )
         ):
             # Validate file size
@@ -166,6 +191,12 @@ class APIServer:
                 except json.JSONDecodeError:
                     raise HTTPException(status_code=400, detail="Invalid JSON in request field")
             
+            # Parse extraction mode
+            try:
+                extraction_mode = ExtractionMode(mode.lower())
+            except ValueError:
+                raise HTTPException(status_code=400, detail=f"Invalid mode: {mode}")
+            
             # Process
             try:
                 result = await app.state.engine.process_file(
@@ -173,27 +204,45 @@ class APIServer:
                     filename=file.filename,
                     mime_type=file.content_type,
                     custom_prompt=proc_request.custom_prompt,
-                    metadata_override={'tags': proc_request.tags} if proc_request.tags else None
+                    metadata_override={'tags': proc_request.tags} if proc_request.tags else None,
+                    extraction_mode=extraction_mode
                 )
                 
-                return ProcessingResponse(
-                    success=result.status.value == 'completed',
-                    file_id=result.file_id,
-                    status=result.status.value,
-                    document_type=result.structured_metadata.document_type.value,
-                    summary=result.structured_metadata.summary,
-                    entities={
+                # Build response with discovery info if available
+                response_data = {
+                    "success": result.status.value == 'completed',
+                    "file_id": result.file_id,
+                    "status": result.status.value,
+                    "document_type": result.structured_metadata.document_type.value,
+                    "summary": result.structured_metadata.summary,
+                    "entities": {
                         "vendor": result.structured_metadata.vendor_name,
                         "amounts": result.structured_metadata.amounts,
                         "dates": result.structured_metadata.dates,
                         "invoice_number": result.structured_metadata.invoice_number,
                         "payment_status": result.structured_metadata.payment_status
                     },
-                    storage_path=result.storage_path,
-                    processing_time_ms=round(result.processing_time_ms, 2),
-                    page_count=result.page_count,
-                    error=result.error_message
-                )
+                    "storage_path": result.storage_path,
+                    "processing_time_ms": round(result.processing_time_ms, 2),
+                    "page_count": result.page_count,
+                    "extraction_mode": result.extraction_mode,
+                    "raw_description": result.raw_description,
+                    "error": result.error_message
+                }
+                
+                # Include discovery metadata if available
+                if result.discovery_info:
+                    response_data["discovery"] = {
+                        "detected_type": result.discovery_info.get("detected_type"),
+                        "confidence": result.discovery_info.get("confidence"),
+                        "raw_analysis": result.discovery_info.get("raw_analysis", "")[:500] + "..."
+                    }
+                
+                # Include structured data if available
+                if result.structured_data:
+                    response_data["structured_data"] = result.structured_data
+                
+                return ProcessingResponse(**response_data)
                 
             except ProcessingError as e:
                 logger.error(f"Processing error: {e}")
@@ -205,14 +254,24 @@ class APIServer:
         @app.post(
             "/batch",
             summary="Process multiple documents",
-            description="Upload multiple files for batch processing"
+            description="Upload multiple files for batch processing with configurable extraction mode"
         )
         async def batch_process(
             files: List[UploadFile] = File(..., description="Multiple files to process"),
-            parallel: bool = Query(True, description="Process in parallel")
+            parallel: bool = Query(True, description="Process in parallel"),
+            mode: str = Query(
+                "discovery",
+                description="Extraction mode for all files",
+                enum=["discovery", "structured", "generic"]
+            )
         ):
             if len(files) > 20:
                 raise HTTPException(status_code=400, detail="Maximum 20 files per batch")
+            
+            try:
+                extraction_mode = ExtractionMode(mode.lower())
+            except ValueError:
+                raise HTTPException(status_code=400, detail=f"Invalid mode: {mode}")
             
             file_tuples = []
             for file in files:
@@ -220,19 +279,25 @@ class APIServer:
                 file_tuples.append((content, file.filename))
             
             try:
-                results = await app.state.engine.batch_process(file_tuples)
+                results = await app.state.engine.batch_process(
+                    file_tuples, 
+                    extraction_mode=extraction_mode
+                )
                 
                 return {
                     "processed": len(results),
                     "successful": sum(1 for r in results if r.status.value == 'completed'),
                     "failed": sum(1 for r in results if r.status.value == 'failed'),
+                    "extraction_mode": mode,
                     "results": [
                         {
                             "file_id": r.file_id,
                             "filename": r.filename,
                             "status": r.status.value,
                             "document_type": r.structured_metadata.document_type.value,
-                            "summary": r.structured_metadata.summary[:100] if r.structured_metadata.summary else None
+                            "summary": r.structured_metadata.summary[:100] if r.structured_metadata.summary else None,
+                            "raw_description": r.raw_description[:200] if r.raw_description else None,
+                            "discovery_type": r.discovery_info.get("detected_type") if r.discovery_info else None
                         }
                         for r in results
                     ]
@@ -240,22 +305,77 @@ class APIServer:
             except Exception as e:
                 raise HTTPException(status_code=500, detail=str(e))
         
+        @app.post(
+            "/discover",
+            summary="Discovery mode analysis",
+            description="""
+            Perform two-stage discovery analysis on a document.
+            
+            This endpoint explicitly runs discovery mode (generic analysis → structured extraction)
+            and returns both the raw discovery analysis and the structured extraction results.
+            """
+        )
+        async def discover_document(
+            file: UploadFile = File(..., description="Document to analyze"),
+            include_raw: bool = Query(False, description="Include full raw discovery text")
+        ):
+            content = await file.read()
+            if len(content) > self.max_upload_size:
+                raise HTTPException(status_code=413, detail="File too large")
+            
+            try:
+                result = await app.state.engine.process_file(
+                    file_bytes=content,
+                    filename=file.filename,
+                    mime_type=file.content_type,
+                    extraction_mode=ExtractionMode.DISCOVERY
+                )
+                
+                response = {
+                    "file_id": result.file_id,
+                    "filename": result.filename,
+                    "status": result.status.value,
+                    "processing_time_ms": round(result.processing_time_ms, 2),
+                    "discovery": result.discovery_info,
+                    "structured_data": result.structured_data,
+                    "extracted_metadata": result.structured_metadata.to_dict() if result.structured_metadata else None
+                }
+                
+                if include_raw and result.discovery_info:
+                    response["discovery"]["raw_analysis"] = result.discovery_info.get("raw_analysis", "")
+                
+                return response
+                
+            except Exception as e:
+                raise HTTPException(status_code=500, detail=str(e))
+        
         @app.get(
             "/document/{file_id}",
             summary="Get document metadata",
-            description="Retrieve full processing results including extracted metadata"
+            description="Retrieve full processing results including discovery info if available"
         )
         async def get_document(file_id: str):
             result = await app.state.engine.metadata_store.get(file_id)
             if not result:
                 raise HTTPException(status_code=404, detail="Document not found")
-            return result.to_dict()
+            
+            data = result.to_dict()
+            
+            # Include discovery metadata if present
+            if hasattr(result, 'discovery_info') and result.discovery_info:
+                data['discovery'] = result.discovery_info
+            if hasattr(result, 'structured_data') and result.structured_data:
+                data['structured_data'] = result.structured_data
+            if hasattr(result, 'extraction_mode'):
+                data['extraction_mode'] = result.extraction_mode
+            
+            return data
         
         @app.post(
             "/search",
             response_model=SearchResponse,
             summary="Search documents",
-            description="Search by metadata fields and content"
+            description="Search by metadata fields, content, and discovery-detected types"
         )
         async def search_documents(request: SearchRequest):
             query = {}
@@ -277,102 +397,34 @@ class APIServer:
             
             try:
                 results = await app.state.engine.metadata_store.search(query)
+                
+                # Enhance results with discovery metadata if available
+                documents = []
+                for r in results:
+                    doc = r.to_dict()
+                    if hasattr(r, 'discovery_info') and r.discovery_info:
+                        doc['discovery_type'] = r.discovery_info.get('detected_type')
+                        doc['discovery_confidence'] = r.discovery_info.get('confidence')
+                    documents.append(doc)
+                
                 return SearchResponse(
                     count=len(results),
-                    documents=[r.to_dict() for r in results]
+                    documents=documents
                 )
             except Exception as e:
                 logger.error(f"Search error: {e}")
                 raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
         
         @app.get(
-            "/documents",
-            summary="List recent documents",
-            description="Get recently processed documents with pagination"
-        )
-        async def list_documents(
-            limit: int = Query(20, ge=1, le=100),
-            offset: int = Query(0, ge=0),
-            status: Optional[str] = None
-        ):
-            query = {'limit': limit, 'offset': offset}
-            if status:
-                query['status'] = status
-            
-            results = await app.state.engine.metadata_store.search(query)
-            return {
-                "count": len(results),
-                "documents": [r.to_dict() for r in results]
-            }
-        
-        @app.get(
-            "/types",
-            response_model=DocumentTypeStats,
-            summary="Document type statistics",
-            description="Get counts of documents by type"
-        )
-        async def get_document_types():
-            # Aggregate query
-            store = app.state.engine.metadata_store
-            if isinstance(store, SQLiteMetadataStore):
-                import sqlite3
-                with sqlite3.connect(store.db_path) as conn:
-                    stats = conn.execute("""
-                        SELECT json_extract(structured_metadata, '$.document_type') as type,
-                               COUNT(*) as count
-                        FROM documents
-                        WHERE status = 'completed'
-                        GROUP BY type
-                    """).fetchall()
-                    
-                    total_by_status = conn.execute("""
-                        SELECT status, COUNT(*) as count
-                        FROM documents
-                        GROUP BY status
-                    """).fetchall()
-                
-                return DocumentTypeStats(
-                    types=[t.value for t in __import__('ai_vision_processor.core.models', fromlist=['DocumentType']).DocumentType],
-                    statistics={row[0]: row[1] for row in stats if row[0]}
-                )
-            else:
-                # Fallback for other stores
-                return DocumentTypeStats(
-                    types=[],
-                    statistics={}
-                )
-        
-        @app.delete(
-            "/document/{file_id}",
-            summary="Delete document",
-            description="Remove document metadata and optionally the file"
-        )
-        async def delete_document(
-            file_id: str,
-            delete_file: bool = Query(False, description="Also delete the stored file")
-        ):
-            result = await app.state.engine.metadata_store.get(file_id)
-            if not result:
-                raise HTTPException(status_code=404, detail="Document not found")
-            
-            # Delete file if requested
-            if delete_file and result.storage_path:
-                await app.state.engine.file_storage.delete(result.storage_path)
-            
-            # Delete metadata
-            success = await app.state.engine.metadata_store.delete(file_id)
-            
-            return {"deleted": success, "file_id": file_id}
-        
-        @app.get(
             "/health",
             summary="Health check",
-            description="Check API and AI model availability"
+            description="Check API and AI model availability with current extraction mode"
         )
         async def health_check():
             provider_info = {
                 "name": app.state.engine.vision_provider.get_model_name(),
-                "type": type(app.state.engine.vision_provider).__name__
+                "type": type(app.state.engine.vision_provider).__name__,
+                "default_mode": app.state.engine.default_extraction_mode.value
             }
             
             # Check Ollama connectivity if applicable
@@ -385,27 +437,32 @@ class APIServer:
             return {
                 "status": "healthy",
                 "provider": provider_info,
-                "version": "1.0.0",
-                "supported_formats": app.state.engine.get_supported_formats()
+                "version": "2.0.0",
+                "supported_formats": app.state.engine.get_supported_formats(),
+                "extraction_modes": ["discovery", "structured", "generic"],
+                "features": ["discovery_mode", "dynamic_extraction", "document_profiles"]
             }
         
         @app.get(
-            "/ollama/models",
-            summary="List Ollama models",
-            description="List available models in Ollama (only when using Ollama provider)",
-            include_in_schema=False
+            "/document-types",
+            summary="List document type profiles",
+            description="Get all supported document types and their extraction fields"
         )
-        async def list_ollama_models():
-            if not isinstance(app.state.engine.vision_provider, OllamaProvider):
-                raise HTTPException(
-                    status_code=400, 
-                    detail="Ollama provider not in use"
-                )
+        async def list_document_types():
+            from ai_vision_processor.core.providers import DOCUMENT_PROFILES
             
-            models = await app.state.engine.vision_provider.list_models()
+            profiles = {}
+            for key, profile in DOCUMENT_PROFILES.items():
+                profiles[key] = {
+                    "name": profile.name,
+                    "description": profile.description,
+                    "key_fields": profile.key_fields,
+                    "optional_fields": profile.optional_fields
+                }
+            
             return {
-                "models": models,
-                "vision_capable": app.state.engine.vision_provider.VISION_MODELS
+                "document_types": profiles,
+                "count": len(profiles)
             }
         
         @app.get(
@@ -414,13 +471,22 @@ class APIServer:
         )
         async def root():
             return {
-                "message": "AI Vision Document Processor API",
+                "message": "AI Vision Document Processor API v2.0",
+                "features": ["discovery_mode", "structured_extraction", "generic_analysis"],
                 "docs": "/docs",
-                "health": "/health"
+                "health": "/health",
+                "document_types": "/document-types"
             }
     
     def _create_default_engine(self) -> DocumentProcessingEngine:
         """Create engine from environment variables"""
+        # Parse extraction mode from environment
+        mode_str = os.getenv("EXTRACTION_MODE", "discovery").lower()
+        try:
+            extraction_mode = ExtractionMode(mode_str)
+        except ValueError:
+            extraction_mode = ExtractionMode.DISCOVERY
+        
         # Use factory function for cleaner provider creation
         try:
             provider = create_provider()
@@ -440,7 +506,8 @@ class APIServer:
         return DocumentProcessingEngine(
             vision_provider=provider,
             metadata_store=store,
-            file_storage=file_storage
+            file_storage=file_storage,
+            default_extraction_mode=extraction_mode
         )
     
     def run(self, host: str = "0.0.0.0", port: int = 8000, reload: bool = False):

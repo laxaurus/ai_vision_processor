@@ -16,9 +16,20 @@ sys.path.insert(0, str(src_path))
 
 # Now import and run
 from src.ai_vision_processor.api.server import create_app, APIServer
+from src.ai_vision_processor.utils.logging_config import setup_logging
+try:
+    from dotenv import load_dotenv
+    load_dotenv(dotenv_path=project_root / ".env")
+except Exception:
+    # dotenv is optional; environment may already be set externally
+    pass
 import uvicorn
 
 if __name__ == "__main__":
+    # Setup logging from environment
+    log_level = os.getenv("LOG_LEVEL", "INFO")
+    setup_logging(level=log_level)
+    
     # Check if we should use auto-reload
     reload = os.getenv("UVICORN_RELOAD", "false").lower() == "true"
     

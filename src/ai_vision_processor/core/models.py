@@ -1,31 +1,28 @@
 """
 Data Models
 ===========
-Pydantic and dataclass models for the document processing pipeline.
+Pydantic models and dataclasses for the document processing system.
 """
 
-from dataclasses import dataclass, field, asdict
-from datetime import datetime
 from enum import Enum
-from typing import Optional, Dict, List, Any
-from pydantic import BaseModel, Field
+from typing import Optional, List, Dict, Any
+from dataclasses import dataclass, field
 
 
-class DocumentType(str, Enum):
-    """Classification of document types"""
+class DocumentType(Enum):
+    """Document classification types - MUST match profiles in providers.py"""
     INVOICE = "invoice"
     RECEIPT = "receipt"
     STATEMENT = "statement"
     CONTRACT = "contract"
-    ID_DOCUMENT = "id_document"
+    ID_DOCUMENT = "id"  # Maps to "id" value but named ID_DOCUMENT for clarity
     FORM = "form"
     HANDWRITTEN = "handwritten"
     GENERAL = "general"
-    UNKNOWN = "unknown"
 
 
-class ProcessingStatus(str, Enum):
-    """Processing lifecycle states"""
+class ProcessingStatus(Enum):
+    """Processing status values"""
     PENDING = "pending"
     PROCESSING = "processing"
     COMPLETED = "completed"
@@ -34,8 +31,8 @@ class ProcessingStatus(str, Enum):
 
 @dataclass
 class ExtractedMetadata:
-    """Structured metadata extracted from AI analysis"""
-    document_type: DocumentType = DocumentType.UNKNOWN
+    """Structured metadata extracted from document"""
+    document_type: DocumentType = DocumentType.GENERAL
     confidence: float = 0.0
     entities: Dict[str, Any] = field(default_factory=dict)
     dates: List[str] = field(default_factory=list)
@@ -50,24 +47,31 @@ class ExtractedMetadata:
     action_items: List[str] = field(default_factory=list)
     reminder_date: Optional[str] = None
     
-    def to_dict(self) -> Dict:
-        """Convert to dictionary with enum handling"""
+    def to_dict(self) -> Dict[str, Any]:
         return {
-            **asdict(self),
-            'document_type': self.document_type.value
+            "document_type": self.document_type.value if self.document_type else "general",
+            "confidence": self.confidence,
+            "entities": self.entities,
+            "dates": self.dates,
+            "amounts": self.amounts,
+            "vendor_name": self.vendor_name,
+            "invoice_number": self.invoice_number,
+            "due_date": self.due_date,
+            "payment_status": self.payment_status,
+            "categories": self.categories,
+            "tags": self.tags,
+            "summary": self.summary,
+            "action_items": self.action_items,
+            "reminder_date": self.reminder_date
         }
-    
-    @classmethod
-    def from_dict(cls, data: Dict) -> "ExtractedMetadata":
-        """Create from dictionary"""
-        if 'document_type' in data:
-            data['document_type'] = DocumentType(data['document_type'])
-        return cls(**data)
 
 
 @dataclass
 class ProcessingResult:
-    """Complete processing result with all metadata"""
+    """
+    Complete processing result for a document.
+    Updated to support discovery mode.
+    """
     file_id: str
     filename: str
     file_hash: str
@@ -76,83 +80,83 @@ class ProcessingResult:
     status: ProcessingStatus
     created_at: str
     processed_at: Optional[str] = None
-    raw_description: str = ""
-    structured_metadata: ExtractedMetadata = field(default_factory=ExtractedMetadata)
-    processing_time_ms: float = 0.0
-    model_used: str = ""
+    raw_description: Optional[str] = None
+    structured_metadata: Optional[ExtractedMetadata] = None
+    processing_time_ms: Optional[float] = None
+    model_used: Optional[str] = None
     error_message: Optional[str] = None
     storage_path: Optional[str] = None
     page_count: int = 1
     
-    def to_dict(self) -> Dict:
-        """Full serialization"""
-        return {
-            **asdict(self),
-            'status': self.status.value,
-            'structured_metadata': self.structured_metadata.to_dict()
-        }
+    # Discovery mode fields
+    extraction_mode: str = "structured"
+    discovery_info: Optional[Dict[str, Any]] = None
+    structured_data: Optional[Dict[str, Any]] = None
     
-    @classmethod
-    def from_dict(cls, data: Dict) -> "ProcessingResult":
-        """Deserialize from dictionary"""
-        data['status'] = ProcessingStatus(data['status'])
-        data['structured_metadata'] = ExtractedMetadata.from_dict(data['structured_metadata'])
-        return cls(**data)
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "file_id": self.file_id,
+            "filename": self.filename,
+            "file_hash": self.file_hash,
+            "mime_type": self.mime_type,
+            "file_size": self.file_size,
+            "status": self.status.value if self.status else None,
+            "created_at": self.created_at,
+            "processed_at": self.processed_at,
+            "raw_description": self.raw_description,
+            "structured_metadata": self.structured_metadata.to_dict() if self.structured_metadata else None,
+            "processing_time_ms": self.processing_time_ms,
+            "model_used": self.model_used,
+            "error_message": self.error_message,
+            "storage_path": self.storage_path,
+            "page_count": self.page_count,
+            "extraction_mode": self.extraction_mode,
+            "discovery_info": self.discovery_info,
+            "structured_data": self.structured_data
+        }
 
 
-# API Request/Response Models
-class ProcessingRequest(BaseModel):
-    """API request model for document processing"""
-    custom_prompt: Optional[str] = Field(
-        None, 
-        description="Custom prompt to guide AI analysis"
-    )
-    tags: List[str] = Field(
-        default_factory=list,
-        description="Additional manual tags to attach"
-    )
-    priority: str = Field(
-        "normal",
-        description="Processing priority (low, normal, high)"
-    )
-    extract_structured: bool = Field(
-        True,
-        description="Whether to extract structured metadata"
-    )
+# Pydantic models for API (if FastAPI is available)
+try:
+    from pydantic import BaseModel
+    
+    class ProcessingRequest(BaseModel):
+        custom_prompt: Optional[str] = None
+        tags: Optional[List[str]] = None
+        extraction_mode: Optional[str] = "discovery"
+    
+    class ProcessingResponse(BaseModel):
+        success: bool
+        file_id: str
+        status: str
+        document_type: str
+        summary: Optional[str] = None
+        entities: Dict[str, Any] = field(default_factory=dict)
+        storage_path: Optional[str] = None
+        processing_time_ms: float = 0.0
+        page_count: int = 1
+        extraction_mode: str = "structured"
+        raw_description: Optional[str] = None
+        discovery: Optional[Dict[str, Any]] = None
+        structured_data: Optional[Dict[str, Any]] = None
+        error: Optional[str] = None
+    
+    class SearchRequest(BaseModel):
+        query: Optional[str] = None
+        document_type: Optional[str] = None
+        vendor_name: Optional[str] = None
+        date_from: Optional[str] = None
+        date_to: Optional[str] = None
+        tags: Optional[List[str]] = None
+        limit: int = 20
+    
+    class SearchResponse(BaseModel):
+        count: int
+        documents: List[Dict[str, Any]]
+    
+    class DocumentTypeStats(BaseModel):
+        types: List[str]
+        statistics: Dict[str, int]
 
-
-class ProcessingResponse(BaseModel):
-    """API response model"""
-    success: bool
-    file_id: str
-    status: str
-    document_type: Optional[str] = None
-    summary: Optional[str] = None
-    entities: Dict = Field(default_factory=dict)
-    storage_path: Optional[str] = None
-    processing_time_ms: float = 0.0
-    page_count: int = 1
-    error: Optional[str] = None
-
-
-class SearchRequest(BaseModel):
-    """Search parameters"""
-    document_type: Optional[str] = None
-    vendor_name: Optional[str] = None
-    date_from: Optional[str] = None
-    date_to: Optional[str] = None
-    tags: List[str] = Field(default_factory=list)
-    query: Optional[str] = None
-    limit: int = Field(100, ge=1, le=1000)
-
-
-class SearchResponse(BaseModel):
-    """Search results"""
-    count: int
-    documents: List[Dict]
-
-
-class DocumentTypeStats(BaseModel):
-    """Document type statistics"""
-    types: List[str]
-    statistics: Dict[str, int]
+except ImportError:
+    pass

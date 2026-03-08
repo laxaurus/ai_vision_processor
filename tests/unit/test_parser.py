@@ -3,8 +3,8 @@ Unit tests for metadata parser
 """
 
 import pytest
-from ai_vision_processor.core.parser import MetadataParser
-from ai_vision_processor.core.models import DocumentType
+from src.ai_vision_processor.core.parser import MetadataParser
+from src.ai_vision_processor.core.models import DocumentType
 
 
 @pytest.fixture

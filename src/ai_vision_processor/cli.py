@@ -16,6 +16,11 @@ from typing import List
 project_root = Path(__file__).parent.parent.resolve()
 src_path = project_root / "src"
 sys.path.insert(0, str(src_path))
+try:
+    from dotenv import load_dotenv
+    load_dotenv(dotenv_path=project_root / ".env")
+except Exception:
+    pass
 
 from ai_vision_processor.core.engine import DocumentProcessingEngine
 from ai_vision_processor.core.providers import (

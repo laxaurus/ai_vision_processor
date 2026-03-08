@@ -33,3 +33,7 @@ pip install -r requirements.txt
 
 # Or install as package
 pip install -e .
+```
+
+
+![Web test client](docs/web-test-client.png)

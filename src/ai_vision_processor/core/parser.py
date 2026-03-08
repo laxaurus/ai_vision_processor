@@ -132,7 +132,7 @@ class MetadataParser:
     
     def _calculate_confidence(self, text: str, detected_type: DocumentType) -> float:
         """Calculate confidence score based on keyword density"""
-        if detected_type == DocumentType.UNKNOWN:
+        if detected_type == DocumentType.GENERAL:
             return 0.5
         
         keywords = self.type_keywords.get(detected_type, [])
@@ -274,7 +274,7 @@ class MetadataParser:
         categories = []
         
         # By document type
-        if metadata.document_type != DocumentType.UNKNOWN:
+        if metadata.document_type != DocumentType.GENERAL:
             categories.append(metadata.document_type.value)
         
         # By vendor

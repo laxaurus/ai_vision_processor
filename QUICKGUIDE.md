@@ -208,3 +208,19 @@ ollama pull llava
 - Use `moondream` model (1.6GB)
 - Close other applications
 - Use cloud provider instead (Qwen/OpenAI)
+
+
+
+
+## Web Test Client
+
+A simple HTML-based web interface is included for easy testing:
+
+```bash
+# Start the web server (serves on port 8080)
+python serve_web.py
+```
+# Or open directly in browser
+open web_test.html  # macOS
+xdg-open web_test.html  # Linux
+start web_test.html  # Windows

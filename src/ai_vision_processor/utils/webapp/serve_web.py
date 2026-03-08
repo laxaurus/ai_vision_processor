@@ -30,4 +30,33 @@ def main():
             print("\nServer stopped")
 
 if __name__ == "__main__":
+
+    print("""
+    ╔════════════════════════════════════════════════════════════════╗
+    ║           WEB TEST CLIENT CREATED                              ║
+    ╠════════════════════════════════════════════════════════════════╣
+    ║                                                                ║
+    ║ Files created:                                                 ║
+    ║  • web_test.html - Standalone HTML test interface              ║
+    ║  • serve_web.py - Simple Python HTTP server to serve it        ║
+    ║                                                                ║
+    ║ Usage:                                                         ║
+    ║  1. Start your API server: make run                            ║
+    ║  2. In another terminal: python serve_web.py                   ║
+    ║  3. Open http://localhost:8080 in your browser                 ║
+    ║                                                                ║
+    ║ Or simply open web_test.html directly in any browser.          ║
+    ║                                                                ║
+    ║ Features:                                                      ║
+    ║  • Configurable API URL (defaults to localhost:8000)           ║
+    ║  • Health check with provider name display                     ║
+    ║  • Drag & drop file upload                                     ║
+    ║  • Image preview                                               ║
+    ║  • Custom prompt and tags input                                ║
+    ║  • Human-readable results (type, vendor, amounts, dates)       ║
+    ║  • Full JSON response for debugging                            ║
+    ║  • Error handling with helpful messages                        ║
+    ║                                                                ║
+    ╚════════════════════════════════════════════════════════════════╝
+    """)    
     main()
